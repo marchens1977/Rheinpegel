@@ -81,7 +81,8 @@ Sie zeigt die aktuellen **Wasserstände des Rheins** an.
 - **Einfaches Deutsch**, Fachbegriffe vermeiden oder kurz erklären.
 - **Kleine, nummerierte Schritte.**
 - Immer klar sagen: **Was übernimmt Claude** – und **was muss der Nutzer selbst tun**.
-- Claude soll **alles übernehmen, was möglich ist** (inkl. Pull Request anlegen und mergen).
+- Claude soll **alles übernehmen, was möglich ist**.
+- Vor jeder Code-Änderung fragen: direkt auf `main` speichern oder Branch mit Pull Request (den der Nutzer selbst merged)?
 - Hardware des Nutzers: nur ein **Samsung-Smartphone (Chrome)** und ein **Raspberry Pi 400**. Kein PC/Mac.
 
 ## 6. Regel zum Modell
