@@ -1,0 +1,54 @@
+# Branch-Aufräumer (aus dem Repository „Meine-Zentrale“, gleich in allen Repositorys)
+# Läuft jeden Montag von selbst. Löscht NUR Branches, die
+#   1. komplett in main enthalten sind (nichts geht verloren),
+#   2. älter als 7 Tage sind (keine laufende Sitzung wird gestört),
+#   3. keinen offenen Pull Request haben,
+#   4. nicht main oder gh-pages heißen.
+# Von Hand starten: Reiter „Actions“ → „Branches aufräumen“ → „Run workflow“.
+name: Branches aufräumen
+
+on:
+  schedule:
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+    inputs:
+      tage:
+        description: "Mindestalter in Tagen"
+        default: "7"
+      nur_anzeigen:
+        description: "Nur anzeigen, nichts löschen (ja/nein)"
+        default: "nein"
+
+permissions:
+  contents: write
+  pull-requests: read
+
+jobs:
+  aufraeumen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Veraltete Branches löschen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          TAGE: ${{ github.event.inputs.tage || '7' }}
+          NUR_ANZEIGEN: ${{ github.event.inputs.nur_anzeigen || 'nein' }}
+        run: |
+          set -euo pipefail
+          haupt=$(gh api "repos/$REPO" --jq .default_branch)
+          grenze=$(date -u -d "-$TAGE days" +%s)
+          geloescht=0; behalten=0
+          for b in $(gh api --paginate "repos/$REPO/branches" --jq '.[].name'); do
+            if [ "$b" = "$haupt" ] || [ "$b" = "main" ] || [ "$b" = "gh-pages" ]; then continue; fi
+            vorne=$(gh api "repos/$REPO/compare/$haupt...$b" --jq .ahead_by)
+            datum=$(gh api "repos/$REPO/commits/$b" --jq .commit.committer.date)
+            alter=$(date -u -d "$datum" +%s)
+            offen=$(gh pr list --repo "$REPO" --head "$b" --state open --json number --jq length)
+            if [ "$vorne" != "0" ]; then echo "BEHALTEN  $b – hat $vorne Änderung(en), die nicht in $haupt sind"; behalten=$((behalten+1)); continue; fi
+            if [ "$alter" -gt "$grenze" ]; then echo "BEHALTEN  $b – jünger als $TAGE Tage"; behalten=$((behalten+1)); continue; fi
+            if [ "$offen" != "0" ]; then echo "BEHALTEN  $b – offener Pull Request"; behalten=$((behalten+1)); continue; fi
+            if [ "$NUR_ANZEIGEN" = "ja" ]; then echo "WÜRDE LÖSCHEN  $b"; else
+              gh api -X DELETE "repos/$REPO/git/refs/heads/$b" && echo "GELÖSCHT  $b"; fi
+            geloescht=$((geloescht+1))
+          done
+          echo "Fertig: $geloescht gelöscht (bzw. löschbar), $behalten behalten."
